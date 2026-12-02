@@ -76,9 +76,9 @@ class PuzzleY2021D18 : Puzzle {
                 lastLiteral?.let { it.value += (number.left as SnailfishLiteral).value }
                 addToNextLiteral = (number.right as SnailfishLiteral).value
                 if (parent!!.left === number) {
-                  parent!!.left = SnailfishLiteral(0)
+                  parent.left = SnailfishLiteral(0)
                 } else {
-                  parent!!.right = SnailfishLiteral(0)
+                  parent.right = SnailfishLiteral(0)
                 }
                 false
               } else {
@@ -100,9 +100,9 @@ class PuzzleY2021D18 : Puzzle {
                     SnailfishLiteral(number.value - (number.value / 2)),
                   )
                 if (parent!!.left === number) {
-                  parent!!.left = split
+                  parent.left = split
                 } else {
-                  parent!!.right = split
+                  parent.right = split
                 }
                 true
               } else {
