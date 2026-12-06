@@ -620,6 +620,52 @@ class Grid<T>(val numRows: Int, val numColumns: Int, init: (Index) -> T) {
   inline fun <R> mapPointed(crossinline transform: (Point, T) -> R): Grid<R> =
     Grid(numRows, numColumns) { transform(it.toPointIn(this), this[it]) }
 
+  fun neighbors(index: Index): List<T> = index.neighborsIn(this).map { this[it] }
+
+  fun neighbors(point: Point): List<T> = point.neighborsIn(this).map { this[it] }
+
+  fun neighborsIndexed(index: Index): List<Pair<Index, T>> =
+    index.neighborsIn(this).map { it to this[it] }
+
+  fun neighborsPointed(point: Point): List<Pair<Point, T>> =
+    point.neighborsIn(this).map { it to this[it] }
+
+  fun neighborsWrapped(index: Index): List<T> =
+    index.neighbors().map { it.wrappedIn(this) }.map { this[it] }
+
+  fun neighborsWrapped(point: Point): List<T> =
+    point.neighbors().map { it.wrappedIn(this) }.map { this[it] }
+
+  fun neighborsWrappedIndexed(index: Index): List<Pair<Index, T>> =
+    index.neighbors().map { it.wrappedIn(this) }.map { it to this[it] }
+
+  fun neighborsWrappedPointed(point: Point): List<Pair<Point, T>> =
+    point.neighbors().map { it.wrappedIn(this) }.map { it to this[it] }
+
+  fun neighborsWithDiagonals(index: Index): List<T> =
+    index.neighborsWithDiagonalsIn(this).map { this[it] }
+
+  fun neighborsWithDiagonals(point: Point): List<T> =
+    point.neighborsWithDiagonalsIn(this).map { this[it] }
+
+  fun neighborsWithDiagonalsIndexed(index: Index): List<Pair<Index, T>> =
+    index.neighborsWithDiagonalsIn(this).map { it to this[it] }
+
+  fun neighborsWithDiagonalsPointed(point: Point): List<Pair<Point, T>> =
+    point.neighborsWithDiagonalsIn(this).map { it to this[it] }
+
+  fun neighborsWithDiagonalsWrapped(index: Index): List<T> =
+    index.neighborsWithDiagonals().map { it.wrappedIn(this) }.map { this[it] }
+
+  fun neighborsWithDiagonalsWrapped(point: Point): List<T> =
+    point.neighborsWithDiagonals().map { it.wrappedIn(this) }.map { this[it] }
+
+  fun neighborsWithDiagonalsWrappedIndexed(index: Index): List<Pair<Index, T>> =
+    index.neighborsWithDiagonals().map { it.wrappedIn(this) }.map { it to this[it] }
+
+  fun neighborsWithDiagonalsWrappedPointed(point: Point): List<Pair<Point, T>> =
+    point.neighborsWithDiagonals().map { it.wrappedIn(this) }.map { it to this[it] }
+
   fun rows(): List<List<T>> =
     List(numRows) { row -> List(numColumns) { column -> get(row, column) } }
 
