@@ -26,6 +26,9 @@ fun <T> Iterable<T>.combinations(length: Int): Sequence<List<T>> {
   }
 }
 
+fun <T> Iterable<T>.permutations(length: IntRange): Sequence<List<T>> =
+  length.map { permutations(it) }.reduce { a, b -> a + b }
+
 fun <T> Iterable<T>.permutations(length: Int? = null): Sequence<List<T>> {
   val pool = this as? List<T> ?: toList()
   return sequence {
@@ -55,8 +58,11 @@ fun <T> Iterable<T>.permutations(length: Int? = null): Sequence<List<T>> {
   }
 }
 
+inline fun <reified T> Iterable<T>.permutationsWithReplacement(length: IntRange): Sequence<List<T>> =
+  length.map { permutationsWithReplacement(it) }.reduce { a, b -> a + b }
+
 inline fun <reified T> Iterable<T>.permutationsWithReplacement(length: Int? = null): Sequence<List<T>> {
-  if (length == 0) return sequenceOf()
+  if (length == 0) return sequenceOf(listOf())
   val pool = this as? List<T> ?: toList()
   return sequence {
     val size = length ?: pool.size
