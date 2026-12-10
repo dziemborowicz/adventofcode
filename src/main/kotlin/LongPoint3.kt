@@ -22,6 +22,10 @@ data class LongPoint3(val x: Long, val y: Long, val z: Long) {
 
   operator fun div(other: Long): LongPoint3 = LongPoint3(x / other, y / other, z / other)
 
+  operator fun unaryMinus(): LongPoint3 = LongPoint3(-x, -y, -z)
+
+  operator fun unaryPlus(): LongPoint3 = this
+
   fun translate(other: LongPoint3): LongPoint3 = translate(other.x, other.y, other.z)
 
   fun translate(dx: Long, dy: Long, dz: Long): LongPoint3 = LongPoint3(x + dx, y + dy, z + dz)

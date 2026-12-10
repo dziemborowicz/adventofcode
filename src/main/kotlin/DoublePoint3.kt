@@ -26,6 +26,10 @@ data class DoublePoint3(val x: Double, val y: Double, val z: Double) {
 
   operator fun div(other: Double): DoublePoint3 = DoublePoint3(x / other, y / other, z / other)
 
+  operator fun unaryMinus(): DoublePoint3 = DoublePoint3(-x, -y, -z)
+
+  operator fun unaryPlus(): DoublePoint3 = this
+
   fun translate(other: DoublePoint3): DoublePoint3 = translate(other.x, other.y, other.z)
 
   fun translate(dx: Double, dy: Double, dz: Double): DoublePoint3 =

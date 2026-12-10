@@ -16,6 +16,10 @@ data class Index(val row: Int, val column: Int) {
 
   operator fun div(other: Int): Index = Index(row / other, column / other)
 
+  operator fun unaryMinus(): Index = Index(-row, -column)
+
+  operator fun unaryPlus(): Index = this
+
   fun translate(other: Index): Index = translate(other.row, other.column)
 
   fun translate(dRow: Int, dColumn: Int): Index = Index(row + dRow, column + dColumn)

@@ -16,6 +16,10 @@ data class Point3(val x: Int, val y: Int, val z: Int) {
 
   operator fun div(other: Int): Point3 = Point3(x / other, y / other, z / other)
 
+  operator fun unaryMinus(): Point3 = Point3(-x, -y, -z)
+
+  operator fun unaryPlus(): Point3 = this
+
   fun translate(other: Point3): Point3 = translate(other.x, other.y, other.z)
 
   fun translate(dx: Int, dy: Int, dz: Int): Point3 = Point3(x + dx, y + dy, z + dz)
