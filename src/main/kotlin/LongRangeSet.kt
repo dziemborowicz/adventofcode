@@ -2,7 +2,7 @@ import java.math.BigInteger
 
 class LongRangeSet : MutableSet<Long> {
 
-  private val ranges = mutableListOf<LongRange>()
+  private val ranges = sortedSetOf<LongRange>(compareBy({ it.first }, { it.last }))
 
   override val size: Int
     get() {
@@ -15,13 +15,14 @@ class LongRangeSet : MutableSet<Long> {
 
   fun count(): BigInteger = ranges.sumOf { it.count }
 
-  override fun contains(element: Long): Boolean = ranges.any { element in it }
+  override fun contains(element: Long): Boolean = containsAll(element..element)
 
   override fun containsAll(elements: Collection<Long>): Boolean = elements.all { contains(it) }
 
   fun containsAll(elements: LongRange): Boolean {
     if (elements.isEmpty()) return true
-    return ranges.any { it.containsAll(elements) }
+    val candidate = ranges.floor(elements.first..Long.MAX_VALUE) ?: return false
+    return candidate.containsAll(elements)
   }
 
   fun containsAll(elements: Iterable<Long>): Boolean = elements.all { contains(it) }
@@ -33,7 +34,11 @@ class LongRangeSet : MutableSet<Long> {
 
   fun containsAny(elements: Collection<Long>): Boolean = elements.any { contains(it) }
 
-  fun containsAny(elements: LongRange): Boolean = ranges.any { it.containsAny(elements) }
+  fun containsAny(elements: LongRange): Boolean {
+    if (elements.isEmpty() || ranges.isEmpty()) return false
+    val candidate = ranges.floor(elements.last..Long.MAX_VALUE) ?: return false
+    return candidate.containsAny(elements)
+  }
 
   fun containsAny(elements: Iterable<Long>): Boolean = elements.any { contains(it) }
 
@@ -60,27 +65,31 @@ class LongRangeSet : MutableSet<Long> {
   override fun addAll(elements: Collection<Long>): Boolean = elements.map { add(it) }.any { it }
 
   fun addAll(elements: LongRange): Boolean {
-    if (containsAll(elements)) return false
+    if (elements.isEmpty()) return false
 
-    val insertionIndex = ranges.binarySearchBy(elements.first) { it.first }.let {
-      when {
-        it < 0 -> -it - 1
-        elements.first < ranges[it].first -> it
-        else -> it + 1
-      }
-    }
-    ranges.add(insertionIndex, elements)
+    val startBound = if (elements.first > Long.MIN_VALUE) elements.first - 1 else Long.MIN_VALUE
+    val endBound = if (elements.last < Long.MAX_VALUE) elements.last + 1 else Long.MAX_VALUE
 
-    var i = maxOf(1, insertionIndex)
-    while (i in ranges.indices) {
-      val union = ranges[i - 1] unionOrNull ranges[i]
-      if (union != null) {
-        ranges[i - 1] = union
-        ranges.removeAt(i)
-      } else {
-        i++
-      }
+    val fromRange = ranges.floor(startBound..Long.MAX_VALUE)?.takeIf { it.contains(startBound) }
+      ?: startBound..Long.MIN_VALUE
+    val toRange = endBound..Long.MAX_VALUE
+
+    val overlappingRanges =
+      ranges.subSet(fromRange, /* fromInclusive= */ true, toRange, /* toInclusive= */ true)
+
+    if (overlappingRanges.isEmpty()) {
+      ranges.add(elements)
+      return true
     }
+
+    if (overlappingRanges.singleOrNull()?.containsAll(elements) == true) {
+      return false
+    }
+
+    val newFirst = minOf(elements.first, overlappingRanges.first().first)
+    val newLast = maxOf(elements.last, overlappingRanges.last().last)
+    overlappingRanges.clear()
+    ranges.add(newFirst..newLast)
     return true
   }
 
@@ -89,7 +98,7 @@ class LongRangeSet : MutableSet<Long> {
   @JvmName("addAllLongRangeIterable")
   fun addAll(elements: Iterable<LongRange>): Boolean = elements.map { addAll(it) }.any { it }
 
-  fun addAll(elements: LongRangeSet): Boolean = elements.ranges.map { addAll(it) }.any { it }
+  fun addAll(elements: LongRangeSet): Boolean = addAll(elements.ranges())
 
   override fun clear(): Unit = ranges.clear()
 
@@ -99,32 +108,30 @@ class LongRangeSet : MutableSet<Long> {
     elements.map { remove(it) }.any { it }
 
   fun removeAll(elements: LongRange): Boolean {
-    if (!containsAny(elements)) return false
-    var i = 0
-    while (i in ranges.indices) {
-      val intersection = ranges[i] intersect elements
-      when {
-        intersection.isEmpty() -> i++
-        intersection.count == ranges[i].count -> ranges.removeAt(i)
-        intersection.first == ranges[i].first -> {
-          ranges[i] = intersection.last + 1..ranges[i].last
-          i++
-        }
+    if (elements.isEmpty() || ranges.isEmpty()) return false
 
-        intersection.last == ranges[i].last -> {
-          ranges[i] = ranges[i].first..intersection.first - 1
-          i++
-        }
+    val fromRange =
+      ranges.floor(elements.first..Long.MAX_VALUE)?.takeIf { it.contains(elements.first) }
+        ?: (elements.first..Long.MIN_VALUE)
+    val toRange = elements.last..Long.MAX_VALUE
 
-        else -> {
-          val first = ranges[i].first..intersection.first - 1
-          val second = intersection.last + 1..ranges[i].last
-          ranges[i] = first
-          ranges.add(i + 1, second)
-          i += 2
-        }
-      }
+    val overlappingRanges =
+      ranges.subSet(fromRange, /* fromInclusive= */ true, toRange, /* toInclusive= */ true)
+
+    if (overlappingRanges.isEmpty()) {
+      return false
     }
+
+    val first = overlappingRanges.first()
+    val last = overlappingRanges.last()
+
+    val leftRemainder =
+      if (first.first < elements.first) first.first..(elements.first - 1) else null
+    val rightRemainder = if (last.last > elements.last) (elements.last + 1)..last.last else null
+
+    overlappingRanges.clear()
+    if (leftRemainder != null) ranges.add(leftRemainder)
+    if (rightRemainder != null) ranges.add(rightRemainder)
     return true
   }
 
@@ -133,7 +140,8 @@ class LongRangeSet : MutableSet<Long> {
   @JvmName("removeAllLongRangeIterable")
   fun removeAll(elements: Iterable<LongRange>): Boolean = elements.map { removeAll(it) }.any { it }
 
-  fun removeAll(elements: LongRangeSet): Boolean = elements.ranges.map { removeAll(it) }.any { it }
+  fun removeAll(elements: LongRangeSet): Boolean =
+    elements.ranges().map { removeAll(it) }.any { it }
 
   fun retain(element: Long): Boolean = retainAll(LongRangeSet(element))
 
@@ -146,19 +154,85 @@ class LongRangeSet : MutableSet<Long> {
   @JvmName("retainAllLongRangeIterable")
   fun retainAll(elements: Iterable<LongRange>): Boolean = retainAll(LongRangeSet(elements))
 
-  fun retainAll(elements: LongRangeSet): Boolean = removeAll(elements.inverted())
+  fun retainAll(elements: LongRangeSet): Boolean {
+    if (this === elements || ranges.isEmpty()) return false
+
+    if (elements.isEmpty()) {
+      ranges.clear()
+      return true
+    }
+
+    val retainedRanges = mutableListOf<LongRange>()
+
+    val it1 = ranges.iterator()
+    val it2 = elements.ranges.iterator()
+
+    var range1 = it1.next()
+    var range2 = it2.next()
+
+    while (true) {
+      val start = maxOf(range1.first, range2.first)
+      val end = minOf(range1.last, range2.last)
+      if (start <= end) {
+        retainedRanges.add(start..end)
+      }
+
+      if (range1.last < range2.last) {
+        if (!it1.hasNext()) break
+        range1 = it1.next()
+      } else if (range2.last < range1.last) {
+        if (!it2.hasNext()) break
+        range2 = it2.next()
+      } else {
+        if (!it1.hasNext() || !it2.hasNext()) break
+        range1 = it1.next()
+        range2 = it2.next()
+      }
+    }
+
+    val modified =
+      retainedRanges.size != ranges.size || retainedRanges.asSequence().zip(ranges.asSequence())
+        .any { (new, old) -> new != old }
+
+    if (!modified) return false
+
+    ranges.clear()
+    ranges.addAll(retainedRanges)
+    return true
+  }
 
   fun invert() {
-    val oldRanges = ranges.toList()
+    if (ranges.isEmpty()) {
+      ranges.add(Long.MIN_VALUE..Long.MAX_VALUE)
+      return
+    }
+
+    val invertedRanges = ArrayList<LongRange>(ranges.size + 1)
+    var currentStart = Long.MIN_VALUE
+    for (range in ranges) {
+      if (range.first > currentStart) {
+        invertedRanges.add(currentStart..<range.first)
+      }
+
+      if (range.last == Long.MAX_VALUE) {
+        currentStart = Long.MAX_VALUE
+        break
+      }
+
+      currentStart = range.last + 1
+    }
+
+    if (currentStart < Long.MAX_VALUE || ranges.last().last != Long.MAX_VALUE) {
+      invertedRanges.add(currentStart..Long.MAX_VALUE)
+    }
+
     ranges.clear()
-    ranges.add(Long.MIN_VALUE..Long.MAX_VALUE)
-    oldRanges.forEach { removeAll(it) }
+    ranges.addAll(invertedRanges)
   }
 
   fun inverted(): LongRangeSet = LongRangeSet(this).also { it.invert() }
 
-  infix fun intersect(other: Long): LongRangeSet =
-    LongRangeSet(this).also { it.retain(other) }
+  infix fun intersect(other: Long): LongRangeSet = LongRangeSet(this).also { it.retain(other) }
 
   infix fun intersect(other: Collection<Long>): LongRangeSet =
     LongRangeSet(this).also { it.retainAll(other) }
@@ -209,8 +283,7 @@ class LongRangeSet : MutableSet<Long> {
     removeAll(other)
   }
 
-  operator fun minus(other: Long): LongRangeSet =
-    LongRangeSet(this).also { it.remove(other) }
+  operator fun minus(other: Long): LongRangeSet = LongRangeSet(this).also { it.remove(other) }
 
   operator fun minus(other: Collection<Long>): LongRangeSet =
     LongRangeSet(this).also { it.removeAll(other) }
@@ -253,14 +326,12 @@ class LongRangeSet : MutableSet<Long> {
     addAll(other)
   }
 
-  operator fun plus(other: Long): LongRangeSet =
-    LongRangeSet(this).also { it.add(other) }
+  operator fun plus(other: Long): LongRangeSet = LongRangeSet(this).also { it.add(other) }
 
   operator fun plus(other: Collection<Long>): LongRangeSet =
     LongRangeSet(this).also { it.addAll(other) }
 
-  operator fun plus(other: LongRange): LongRangeSet =
-    LongRangeSet(this).also { it.addAll(other) }
+  operator fun plus(other: LongRange): LongRangeSet = LongRangeSet(this).also { it.addAll(other) }
 
   operator fun plus(other: Iterable<Long>): LongRangeSet =
     LongRangeSet(this).also { it.addAll(other) }
@@ -285,14 +356,12 @@ class LongRangeSet : MutableSet<Long> {
 
   infix fun subtract(other: LongRangeSet): LongRangeSet = this - other
 
-  infix fun union(other: Long): LongRangeSet =
-    LongRangeSet(this).also { it.add(other) }
+  infix fun union(other: Long): LongRangeSet = LongRangeSet(this).also { it.add(other) }
 
   infix fun union(other: Collection<Long>): LongRangeSet =
     LongRangeSet(this).also { it.addAll(other) }
 
-  infix fun union(other: LongRange): LongRangeSet =
-    LongRangeSet(this).also { it.addAll(other) }
+  infix fun union(other: LongRange): LongRangeSet = LongRangeSet(this).also { it.addAll(other) }
 
   infix fun union(other: Iterable<Long>): LongRangeSet =
     LongRangeSet(this).also { it.addAll(other) }
@@ -305,8 +374,7 @@ class LongRangeSet : MutableSet<Long> {
   infix fun union(other: Iterable<LongRangeSet>): LongRangeSet =
     LongRangeSet(this).also { set -> other.forEach { set.addAll(it) } }
 
-  infix fun union(other: LongRangeSet): LongRangeSet =
-    LongRangeSet(this).also { it.addAll(other) }
+  infix fun union(other: LongRangeSet): LongRangeSet = LongRangeSet(this).also { it.addAll(other) }
 
   override fun equals(other: Any?): Boolean {
     if (other !is LongRangeSet) return false
@@ -318,14 +386,12 @@ class LongRangeSet : MutableSet<Long> {
   override fun toString(): String = ranges.toString()
 }
 
-fun LongRangeSet(element: Long): LongRangeSet =
-  LongRangeSet().also { it.add(element) }
+fun LongRangeSet(element: Long): LongRangeSet = LongRangeSet().also { it.add(element) }
 
 fun LongRangeSet(elements: Collection<Long>): LongRangeSet =
   LongRangeSet().also { it.addAll(elements) }
 
-fun LongRangeSet(elements: LongRange): LongRangeSet =
-  LongRangeSet().also { it.addAll(elements) }
+fun LongRangeSet(elements: LongRange): LongRangeSet = LongRangeSet().also { it.addAll(elements) }
 
 fun LongRangeSet(elements: Iterable<Long>): LongRangeSet =
   LongRangeSet().also { it.addAll(elements) }
@@ -338,27 +404,20 @@ fun LongRangeSet(elements: Iterable<LongRange>): LongRangeSet =
 fun LongRangeSet(elements: Iterable<LongRangeSet>): LongRangeSet =
   LongRangeSet().also { set -> elements.forEach { set.addAll(it) } }
 
-fun LongRangeSet(elements: LongRangeSet): LongRangeSet =
-  LongRangeSet().also { it.addAll(elements) }
+fun LongRangeSet(elements: LongRangeSet): LongRangeSet = LongRangeSet().also { it.addAll(elements) }
 
-fun Long.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.add(this) }
+fun Long.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.add(this) }
 
-fun Collection<Long>.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.addAll(this) }
+fun Collection<Long>.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.addAll(this) }
 
-fun LongRange.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.addAll(this) }
+fun LongRange.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.addAll(this) }
 
-fun Iterable<Long>.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.addAll(this) }
+fun Iterable<Long>.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.addAll(this) }
 
 @JvmName("LongRangeIterableToLongRangeSet")
-fun Iterable<LongRange>.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.addAll(this) }
+fun Iterable<LongRange>.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.addAll(this) }
 
-fun LongRangeSet.toLongRangeSet(): LongRangeSet =
-  LongRangeSet().also { it.addAll(this) }
+fun LongRangeSet.toLongRangeSet(): LongRangeSet = LongRangeSet().also { it.addAll(this) }
 
 infix fun LongRange.intersect(other: Long): LongRangeSet =
   LongRangeSet(this).also { it.retain(other) }
@@ -385,7 +444,7 @@ infix fun Collection<Long>.intersect(other: LongRange): LongRangeSet =
 infix fun Iterable<Long>.intersect(other: LongRange): LongRangeSet =
   LongRangeSet(this).also { it.retainAll(other) }
 
-@JvmName("LongRangeIterableLongersectWithLongRange")
+@JvmName("LongRangeIterableIntersectWithLongRange")
 infix fun Iterable<LongRange>.intersect(other: LongRange): LongRangeSet =
   LongRangeSet(this).also { it.retainAll(other) }
 
@@ -398,7 +457,7 @@ infix fun Collection<Long>.intersect(other: LongRangeSet): LongRangeSet =
 infix fun Iterable<Long>.intersect(other: LongRangeSet): LongRangeSet =
   LongRangeSet(this).also { it.retainAll(other) }
 
-@JvmName("LongRangeIterableLongersectWithLongRangeSet")
+@JvmName("LongRangeIterableIntersectWithLongRangeSet")
 infix fun Iterable<LongRange>.intersect(other: LongRangeSet): LongRangeSet =
   LongRangeSet(this).also { it.retainAll(other) }
 
@@ -447,8 +506,7 @@ infix fun Iterable<Long>.subtract(other: LongRangeSet): LongRangeSet =
 infix fun Iterable<LongRange>.subtract(other: LongRangeSet): LongRangeSet =
   LongRangeSet(this).also { it.removeAll(other) }
 
-infix fun LongRange.union(other: Long): LongRangeSet =
-  LongRangeSet(this).also { it.add(other) }
+infix fun LongRange.union(other: Long): LongRangeSet = LongRangeSet(this).also { it.add(other) }
 
 infix fun LongRange.union(other: Collection<Long>): LongRangeSet =
   LongRangeSet(this).also { it.addAll(other) }
@@ -466,8 +524,7 @@ infix fun LongRange.union(other: Iterable<LongRange>): LongRangeSet =
 infix fun LongRange.union(other: LongRangeSet): LongRangeSet =
   LongRangeSet(this).also { it.addAll(other) }
 
-infix fun Long.union(other: LongRange): LongRangeSet =
-  LongRangeSet(this).also { it.addAll(other) }
+infix fun Long.union(other: LongRange): LongRangeSet = LongRangeSet(this).also { it.addAll(other) }
 
 infix fun Collection<Long>.union(other: LongRange): LongRangeSet =
   LongRangeSet(this).also { it.addAll(other) }
@@ -493,9 +550,7 @@ infix fun Iterable<LongRange>.union(other: LongRangeSet): LongRangeSet =
   LongRangeSet(this).also { it.addAll(other) }
 
 @JvmName("LongRangeIterableUnion")
-fun Iterable<LongRange>.union(): LongRangeSet =
-  LongRangeSet(this)
+fun Iterable<LongRange>.union(): LongRangeSet = LongRangeSet(this)
 
 @JvmName("LongRangeSetIterableUnion")
-fun Iterable<LongRangeSet>.union(): LongRangeSet =
-  LongRangeSet(this)
+fun Iterable<LongRangeSet>.union(): LongRangeSet = LongRangeSet(this)

@@ -131,21 +131,29 @@ fun Long.remap(from: LongProgression, to: LongProgression): Long {
 }
 
 infix fun CharRange.unionOrNull(other: CharRange): CharRange? {
+  if (isEmpty()) return other
+  if (other.isEmpty()) return this
   val joined = minOf(first, other.first)..maxOf(last, other.last)
   return if (joined.count - other.count <= count) joined else null
 }
 
 infix fun DoubleRange.unionOrNull(other: DoubleRange): DoubleRange? {
+  if (isEmpty()) return other
+  if (other.isEmpty()) return this
   val joined = minOf(start, other.start)..maxOf(endInclusive, other.endInclusive)
   return if (joined.length - other.length <= length) joined else null
 }
 
 infix fun IntRange.unionOrNull(other: IntRange): IntRange? {
+  if (isEmpty()) return other
+  if (other.isEmpty()) return this
   val joined = minOf(first, other.first)..maxOf(last, other.last)
   return if (joined.count - other.count <= count) joined else null
 }
 
 infix fun LongRange.unionOrNull(other: LongRange): LongRange? {
+  if (isEmpty()) return other
+  if (other.isEmpty()) return this
   val joined = minOf(first, other.first)..maxOf(last, other.last)
   return if (joined.count - other.count <= count) joined else null
 }
