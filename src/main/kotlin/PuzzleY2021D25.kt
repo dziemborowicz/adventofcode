@@ -39,7 +39,7 @@ class PuzzleY2021D25 : Puzzle {
   }
 
   override fun solve2(): Int {
-    // No answer required. This solves the puzzle when all 50 stars are unlocked.
+    // No answer required. This solves the puzzle when all stars are unlocked.
     return 0
   }
 
